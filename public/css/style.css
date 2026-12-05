@@ -1,0 +1,2988 @@
+/* ==========================================================================
+   파닉스 놀이터 — stylesheet
+   Layout rule (one skeleton for every activity):
+     narrow screens  (portrait phones)            -> word on top, action rows under it
+     wide screens    (landscape, tablets, desktop) -> word in the middle, actions in side columns
+   Component styles (tiles, chips, buttons, drawer) are independent of that rule.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'AndikaLocal';
+  src: url('../fonts/andika-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AndikaLocal';
+  src: url('../fonts/andika-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #FFFBF2;
+  --surface: #FFFFFF;
+  --surface-soft: #F8FAFC;
+  --text: #1E293B;
+  --text-muted: #64748B;
+  --border: #E2E8F0;
+
+  --onset-bg: #EFF6FF;
+  --onset-border: #60A5FA;
+  --onset-text: #1D4ED8;
+
+  --rime-bg: #FFF7ED;
+  --rime-border: #FB923C;
+  --rime-text: #C2410C;
+
+  --real-bg: #ECFDF5;
+  --real-border: #34D399;
+  --real-text: #047857;
+
+  --monster-bg: #F5F3FF;
+  --monster-border: #A78BFA;
+  --monster-text: #6D28D9;
+
+  --coral: #F97316;
+  --coral-hover: #EA580C;
+  --sky: #0EA5E9;
+  --amber: #F59E0B;
+  --green: #10B981;
+
+  --font-phonics: 'AndikaLocal', 'Comic Sans MS', 'Century Gothic', sans-serif;
+  --font-ui: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
+  --radius-lg: 20px;
+  --radius-md: 14px;
+
+  /* layout tokens */
+  --tap: max(44px, 2.6rem);                      /* minimum touch target (grows with the user's text size) */
+  --len: 3;                                      /* letters shown in the word */
+  --tool: max(44px, 2.6rem);                     /* the card's small round action buttons */
+  --strip-h: calc(var(--tap) + 6px);             /* the bottom strip (pills / pager) */
+  --next-w: clamp(56px, 8vw, 76px);              /* landscape: the tall "next" tile */
+}
+
+/* the word keeps ONE letter size; each card is as wide as its own letters */
+.card-pair[data-len='2'], .train-cars-row[data-len='2'] { --len: 2; }
+.card-pair[data-len='3'], .train-cars-row[data-len='3'] { --len: 3; }
+.card-pair[data-len='4'], .train-cars-row[data-len='4'] { --len: 4; }
+.card-pair[data-len='5'], .train-cars-row[data-len='5'] { --len: 5; }
+.card-pair[data-len='6'], .train-cars-row[data-len='6'] { --len: 6; }
+.card-pair[data-len='7'], .train-cars-row[data-len='7'] { --len: 7; }
+.card-pair[data-len='8'], .train-cars-row[data-len='8'] { --len: 8; }
+.card-pair[data-len='9'], .train-cars-row[data-len='9'] { --len: 9; }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.4;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+input:focus-visible,
+[role='button']:focus-visible {
+  outline: 3px solid #2563EB;
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   APP SHELL — top bar + one activity view (stage + optional bottom strip)
+   ========================================================================== */
+.app-shell {
+  min-height: 100vh;
+  min-height: 100svh; /* a page that never scrolls keeps its toolbar, so the small viewport is the stable one */
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+}
+
+/* the view fills the height under the top bar: the stage takes all of it, the strip sits at the bottom */
+.view {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+/* the stage is one cell that the card fills */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ==========================================================================
+   TOP BAR
+   One grid with four places, so a control can never land on the wrong line or on top of a neighbour:
+     landscape   🎧 │ what is on screen (from the left, in the free space) │ 읽기 방식 │ ⭐ 📖 ⚙
+     portrait    🎧 │ ··················································· │ 읽기 방식 │ ⭐ 📖 ⚙
+                        what is on screen, from the left, on the line below
+   "What is on screen" (.top-options) = the page's one-tap options: which card is fixed · its sound ·
+   cards per word · card order. On the quiz page the score sits where 읽기 방식 is on the reading pages.
+   ========================================================================== */
+.top-bar {
+  position: relative; /* the sound list opens right under it */
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "flip   options mode right"
+    "pop     pop     pop  pop";
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--tap);
+}
+
+.top-bar > #appModeBtn {
+  grid-area: flip;
+}
+
+/* the 읽기 ↔ 소리 퀴즈 button: it shows where a tap takes you (🎧 to the quiz, 📖 back to reading).
+   Narrow phones: the icon alone (the bar needs the room). */
+.app-mode-btn {
+  padding: 0 10px;
+  gap: 5px;
+}
+
+.app-mode-text {
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (max-width: 29.99em) {
+  .app-mode-text {
+    display: none;
+  }
+}
+
+.top-options {
+  grid-area: options;
+  display: flex;
+  flex-wrap: wrap; /* landscape: a control that does not fit goes to the next line — never over a neighbour */
+  align-items: center;
+  justify-content: flex-start; /* from the left, in the free space */
+  gap: 6px;
+  min-width: 0;
+}
+
+.top-options > * {
+  flex: 0 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* 읽기 방식 sits just left of the ⭐ 📖 ⚙ group; on the quiz page the score takes its place */
+.top-bar > #readModeSeg,
+.top-bar > #quizScorePills {
+  grid-area: mode;
+  justify-self: end;
+}
+
+.top-bar-right {
+  grid-area: right;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* the bar's segmented controls: every tab is a full tap high (a mis-tap must not hit the next tab and
+   switch a deck); the chosen option is marked by script (is-active / aria-pressed) */
+.top-bar .top-seg.segmented-pill {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+}
+
+.top-bar .top-seg .pill-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 4px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A tab that cannot be chosen on the word on screen ("3" = 셋째 on a one- or two-card word) is visibly
+   off. It used to look exactly like a tab that can be chosen but is not (analysis 2026-11-30, U3). */
+.top-bar .pill-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* portrait phones — and any screen too narrow for one line (small landscape phones): the options
+   take the line below, from the left, instead of squeezing into three lines */
+@media (orientation: portrait), (max-width: 39.99em) {
+  .top-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "flip   mode    right"
+      "options options options";
+    row-gap: 6px;
+  }
+
+  .top-bar > #readModeSeg,
+  .top-bar > #quizScorePills {
+    justify-self: center;
+  }
+}
+
+/* Landscape: one line as far as the labels allow it (a second line costs the card 40–45px). Measured
+   natural widths (button 76 · options 460 long / 393 short · page switch 312 long / 114 short ·
+   ⭐ 📖 ⚙ 154), plus the gaps. The breakpoints are in em: they follow the user's text size (at 150 %
+   text a phone is effectively half as wide and needs the short labels too); at the normal 16px root
+   they are the pixel values in the comments:
+     · up to 1099px  the page's options (which card is fixed · its sound · cards per word · order) take
+                     their short labels and the position counter gives way;
+     · up to 999px   the page switch (소리 고정 · 섞어 읽기 · 몬스터 기차) takes its short labels too;
+     · up to 699px   (phones sideways) the star total gives way as well. */
+@media (orientation: landscape) and (max-width: 68.74em) {
+  .top-options .seg-long {
+    display: none;
+  }
+
+  .top-options .seg-short {
+    display: inline;
+  }
+
+  .top-bar .deck-counter {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 62.49em) {
+  .top-bar .seg-long {
+    display: none;
+  }
+
+  .top-bar .seg-short {
+    display: inline;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 43.74em) {
+  .top-bar .stat-pill {
+    display: none;
+  }
+}
+
+/* narrow phones: the three options of "소리 고정" (fixed card · sound · cards per word) share one line.
+   The position number gives way (the strip's highlighted pill shows where you are). */
+@media (max-width: 29.99em) {
+  .top-bar .seg-long {
+    display: none;
+  }
+
+  .top-bar .seg-short {
+    display: inline;
+  }
+
+  .top-bar .deck-counter {
+    display: none;
+  }
+
+  .top-options {
+    gap: 3px;
+  }
+
+  .top-options .pill-tab {
+    padding: 4px 4px;
+    font-size: 0.78rem;
+  }
+
+  .top-options .anchor-menu-btn {
+    padding-left: 8px;
+    padding-right: 6px;
+  }
+
+  /* The page switch shows icons only here. It shares its cell of the line equally, so every icon gets as
+     wide a tap target as the line leaves (44px and more on the narrowest phones) — and with large text the
+     icons are never cut: the three simply get narrower. */
+  .top-bar > #readModeSeg {
+    width: 100%;
+    max-width: 200px;
+    min-width: 0;
+  }
+
+  .top-bar > #readModeSeg .pill-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    font-size: 1rem;
+  }
+}
+
+/* The bar measures itself in rem. With large text (150 %) a 360 px phone is only 14 rem of bar, and the star
+   total grows with the text: it squeezed the page switch to 17 px per icon and cut two of the three icons.
+   (A media query cannot see this: its em follows the browser's base size, not the page's.) Under 21 rem of bar
+   the star gives way, as it already does on phones up to 359 px at normal text (340 px = 21.25 rem: there it
+   stays). Browsers without container queries keep the earlier behaviour. */
+.top-bar {
+  container: topbar / inline-size;
+}
+
+@container topbar (max-width: 21rem) {
+  .top-bar > .top-bar-right .stat-pill {
+    display: none;
+  }
+}
+
+
+.view-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 479px) {
+  .view-title {
+    display: none;
+  }
+}
+
+.icon-btn {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 1.02rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: var(--shadow-sm);
+}
+
+.icon-btn:hover {
+  background: var(--surface-soft);
+}
+
+.icon-btn[aria-expanded='true'] {
+  border-color: #3B82F6;
+  background: #EFF6FF;
+}
+
+.menu-glyph {
+  font-size: 1.22rem;
+  line-height: 1;
+}
+
+.stat-pill {
+  min-height: var(--tap);
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  border: 1.5px solid #FCD34D;
+  color: #92400E;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.anchor-menu-btn {
+  min-height: var(--tap);
+  padding: 2px 8px 2px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--rime-border);
+  background: var(--rime-bg);
+  color: var(--rime-text);
+  font-family: var(--font-phonics);
+  font-size: 1.08rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+.anchor-menu-btn.is-onset {
+  border-color: var(--onset-border);
+  background: var(--onset-bg);
+  color: var(--onset-text);
+}
+
+/* word trains: the same button opens "order / start over" instead of a sound list */
+.anchor-menu-btn.is-menu {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  padding: 2px 10px;
+}
+
+.anchor-menu-btn .caret {
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  opacity: 0.75;
+}
+
+.mini-toggle-btn {
+  min-height: max(36px, 2.25rem);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mini-toggle-btn[aria-pressed='true'] {
+  background: #EEF2FF;
+  border-color: #6366F1;
+  color: #4338CA;
+}
+
+.deck-counter {
+  font-weight: 800;
+  font-size: 0.84rem;
+  color: var(--text);
+  background: #F1F5F9;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* very narrow phones: give the title / sound buttons room before anything may collide */
+@media (max-width: 359px) {
+  .icon-btn {
+    min-width: 40px;
+    padding: 0 6px;
+  }
+
+  .stat-pill {
+    padding: 0 8px;
+  }
+
+  .view-title {
+    display: none;
+  }
+}
+
+/* narrow phones: the bar stays one line — the strip already shows where you are
+   (word trains also carry their order control, so they drop the number a little earlier) */
+@media (max-width: 379px) {
+  .deck-counter {
+    display: none;
+  }
+}
+
+@media (max-width: 479px) {
+  .is-train .deck-counter {
+    display: none;
+  }
+}
+
+/* deck options: never run off the screen — scroll inside instead */
+.anchor-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 10px 12px 12px;
+  max-height: calc(100vh - 64px);
+  max-height: calc(100svh - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  animation: popIn 0.16s ease;
+}
+
+.anchor-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 479px) {
+  .top-tag {
+    display: none;
+  }
+}
+
+.anchor-bar-title {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.anchor-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.anchor-chip {
+  min-width: 50px;
+  min-height: var(--tap);
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-phonics);
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.anchor-chip.is-selected {
+  background: #FFF7ED;
+  border-color: var(--coral);
+  color: #C2410C;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.22);
+}
+
+.anchor-chip.is-onset.is-selected {
+  background: #EFF6FF;
+  border-color: #2563EB;
+  color: #1D4ED8;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+}
+
+.anchor-chip.is-mastered {
+  border-color: #10B981;
+}
+
+.anchor-check {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  color: #059669;
+}
+
+/* ==========================================================================
+   STAGE — the card fills the screen and the word is the hero
+
+     ┌──────────────────────────────────────────┐
+     │ [🔊][🐌][👀]              [📌 다시][⭐ 읽었어요] │  ← one header row: actions left, marks right
+     │                                          │
+     │               b  +  am                  │  ← the word, as large as the card allows
+     │                                          │
+     │        ┌────────────────────────────┐    │  ← the meaning band, UNDER the word,
+     │        │ ✅ 진짜 단어!  bam · 밤       │    │     once 👀 is tapped (the tiles get a little lower)
+     │        └────────────────────────────┘    │
+     └──────────────────────────────────────────┘
+       [ b ] [ c ] [ d ] [ f ] …        [‹][›]     ← the bottom strip (portrait)
+
+   · landscape: the pager stands up as a TALL "next" tile at the right of the card, "back" under it
+                (the strip keeps the pills only) — see the screen-specific rules at the end of the file
+   · 🔊 / 🐌 / 👀 are small round buttons in the card's top-left: the same place in every orientation and
+     on every screen size, and they take no space away from the word
+   · tap a card to hear that part alone; ‹ › move between cards
+   ========================================================================== */
+.word-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.card-box {
+  /* the tiles' height. Script measures the room (card height − header row − meaning band) and the card's
+     width and sets --tile-h in px before each word is fitted; this value only covers the first paint and
+     must stay small: a bigger one could make the card taller than its row on a very short screen. */
+  --tile-h: 48px;
+  --car-h: calc(var(--tile-h) * 0.84);
+  /* the width the letters may use — a first estimate only: script writes the measured width of the word's
+     own cell onto this same element before fitting (a value on the word's box itself would shadow it) */
+  --word-w: calc(100vw - 44px);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* header | breathing space | hint | THE WORD | meaning | breathing space */
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "header"
+    "."
+    "hint"
+    "word"
+    "meaning"
+    ".";
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 12px 10px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.card-box > .quiz-multi-hint {
+  grid-area: hint;
+}
+
+.card-box > .word-wrap {
+  grid-area: word;
+  justify-self: stretch;        /* as wide as its cell, so a word that is too wide is detected */
+}
+
+.card-box > .quiz-multi-puzzle,
+.card-box > .quiz-unavailable-msg {
+  grid-area: word;
+}
+
+.card-box > .reveal-panel {
+  grid-area: meaning;
+  margin-top: 8px;
+}
+
+/* the word */
+.word-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+
+/* --- the card's header row: ONE real line ------------------------------------------ */
+/* 🔊 listen · 🐌 slow (· 🎲 new monster train) · 👀 meaning at the left; 📌 / ⭐ (reading cards) or the
+   quiz's question type at the right. It is ordinary flow: when it is too narrow it wraps to a second
+   line and grows the card's header — it can never lie on top of anything. */
+.view {
+  position: relative; /* the landscape pager and the quiz's tall "next" tile are placed against the view */
+}
+
+.card-box > .tools {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.tools-main,
+.tools-aux {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* the right end of the header line: 📌 / ⭐ (the same place for every word), or the quiz's question type */
+.card-corner,
+.tools > .quiz-focus-wrap {
+  margin-left: auto;
+}
+
+.card-corner {
+  display: flex;
+  gap: 4px;
+}
+
+.tools > .quiz-focus-wrap .pill-tab {
+  padding: 4px 9px;
+  font-size: 0.78rem;
+}
+
+/* the smallest phones: the question type shares the header line with 🔊 · 🐌 instead of wrapping under it */
+@media (max-width: 359px) {
+  .tools > .quiz-focus-wrap .pill-tab {
+    padding: 4px 5px;
+    font-size: 0.72rem;
+  }
+}
+
+.corner-btn {
+  position: relative;
+  /* a full tap (44 px) where the header row is that high anyway; on short landscape screens, where the row is
+     trimmed to make room for the word, the flags keep the row's own 40 px rather than growing it */
+  min-height: max(40px, min(44px, var(--tool, 44px)));
+  min-width: 44px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+
+/* the finger target is bigger than the visible pill (about 44 px tall) — but not sideways into its
+   neighbour: 📌 and ⭐ sit 4 px apart and each must keep its own target */
+.corner-btn::before {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+
+.corner-btn .act-icon {
+  font-size: 0.95rem;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.corner-btn[aria-pressed='true'] {
+  color: #FFFFFF;
+}
+
+.corner-btn[aria-pressed='true'] .act-icon {
+  filter: none;
+  opacity: 1;
+}
+
+.corner-retry[aria-pressed='true'] {
+  background: #F59E0B;
+  border-color: #D97706;
+}
+
+.corner-done[aria-pressed='true'] {
+  background: #10B981;
+  border-color: #059669;
+}
+
+/* --- word tiles -------------------------------------------------------------------- */
+.card-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: gap 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 100%;
+  min-width: 0;
+  /* the letters' size: an estimate from the tile's height (--glyph-h) and the card's width (--glyph-w), which
+     script then fits against the real font (--fit: lowering OR raising it, never above the tile's real height).
+     It lives on the row because the tiles take their side padding and least width from it too. */
+  --glyph-h: calc(var(--tile-h) * 0.76);
+  --glyph-w: calc((var(--word-w) - 104px) / var(--len) / 0.56);
+  --letter: calc(min(var(--glyph-h), max(1.7rem, var(--glyph-w))) * var(--fit, 1));
+}
+
+.card-pair.is-blended {
+  gap: 0px;
+}
+
+.phonics-tile {
+  flex: 0 0 auto; /* a card is never squeezed narrower than its letters; the letter size adapts instead */
+  /* the frame follows the letter, not the tile's height: with the tiles apart (b + am) a frame tied to the
+     height took 14 % of it per side (with the meaning hidden the letters lost a third of the card's width) */
+  min-width: calc(var(--letter, 1.7rem) * 0.95);
+  height: var(--tile-h);
+  padding: 0 clamp(6px, calc(var(--letter, 1.7rem) * 0.17), 30px);
+  border-radius: 20px;
+  border: 3px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* the letter's own box may be far taller than its line (the font's ascent + descent): without this a
+     very large letter took the taps of the row above the word (🔊 · 🐌) */
+  overflow: hidden;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.08);
+  transition: transform 0.22s ease, border-radius 0.25s ease, box-shadow 0.2s ease;
+}
+
+.phonics-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 rgba(15, 23, 42, 0.08);
+}
+
+.tile-onset {
+  background: var(--onset-bg);
+  border-color: var(--onset-border);
+  color: var(--onset-text);
+}
+
+.tile-rime {
+  background: var(--rime-bg);
+  border-color: var(--rime-border);
+  color: var(--rime-text);
+}
+
+/* a quiz puzzle tile is a plain box until the answer is right; then it can be tapped for its sound */
+.phonics-tile[role='button'] {
+  cursor: pointer;
+}
+
+/* "소리 고정" on a one-card word: the fixed card carries the little pin */
+.phonics-tile.is-fixed {
+  position: relative;
+}
+
+.phonics-tile.is-fixed::after {
+  content: '📌';
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  font-size: 0.95rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+}
+
+.card-pair.is-blended .tile-onset {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-width: 1.5px;
+  padding-right: 10px;
+}
+
+.card-pair.is-blended .tile-rime {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 1.5px;
+  padding-left: 10px;
+}
+
+.phonics-tile.is-speaking,
+.train-car.is-speaking,
+.guide-example-chip.is-speaking {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.24);
+}
+
+/* --- icon-only action buttons (listen / slow / meaning): small round targets, the word stays the hero --- */
+.act-btn.act-icon-btn {
+  width: var(--tool, 44px);
+  height: var(--tool, 44px);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  gap: 0;
+  justify-self: center;
+  align-self: center;
+  flex: 0 0 auto;
+}
+
+.act-btn.act-icon-btn .act-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.tile-glyph {
+  /* one letter size for the whole word — the row's --letter (see .card-pair) */
+  font-family: var(--font-phonics);
+  font-size: var(--letter, 1.7rem);
+  font-weight: 700;
+  line-height: 1;
+  /* room under the letter: the ink of g, j, p, y sat only 3 px above the tile edge on big screens */
+  padding-bottom: 0.08em;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.plus-sign {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  transition: opacity 0.25s ease, width 0.25s ease;
+}
+
+.card-pair.is-blended .plus-sign {
+  opacity: 0;
+  width: 0;
+  overflow: hidden;
+}
+
+/* --- action buttons (ordinary size: the word, not the buttons, is the big thing) -------- */
+.act-btn {
+  min-height: var(--tap);
+  min-width: 5.6rem;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.2s ease;
+}
+
+.act-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.act-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.act-icon {
+  font-size: 1.14rem;
+  line-height: 1;
+}
+
+.label-short {
+  display: none;
+}
+
+.btn-primary-coral {
+  background: var(--coral);
+  color: #FFFFFF;
+}
+
+.btn-primary-coral:hover:not(:disabled) {
+  background: var(--coral-hover);
+}
+
+/* the listen button: a soft tint, so it is easy to find without shouting "press me first" */
+.btn-soft-coral {
+  background: #FFEDD5;
+  border-color: #FB923C;
+}
+
+.btn-soft-sky {
+  background: #E0F2FE;
+  border-color: #7DD3FC;
+  color: #0369A1;
+}
+
+.btn-soft-amber {
+  background: #FEF3C7;
+  border-color: #FCD34D;
+  color: #92400E;
+}
+
+.btn-outline {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-reveal-active {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+  color: #334155;
+}
+
+.eval-retry {
+  background: #FEF3C7;
+  border-color: #FBBF24;
+  color: #92400E;
+}
+
+.eval-retry[aria-pressed='true'] {
+  background: #F59E0B;
+  border-color: #D97706;
+  color: #FFFFFF;
+}
+
+.eval-done {
+  background: #10B981;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+
+.eval-done.is-done {
+  background: #ECFDF5;
+  border-color: #34D399;
+  color: #065F46;
+}
+
+/* short button labels on narrow screens */
+@media (max-width: 519px) {
+  .stage .label-full {
+    display: none;
+  }
+
+  .stage .label-short {
+    display: inline;
+  }
+}
+
+/* soft "sound is playing" highlight (no flashing) */
+.act-btn.is-playing {
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.3), var(--shadow-sm);
+}
+
+/* ==========================================================================
+   BOTTOM STRIP — the child's own way to move between cards
+   [📌 모아보기]  b  c  d  f  g  h …   [‹][›]
+   ========================================================================== */
+.strip-zone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--strip-h);
+}
+
+.strip-extra {
+  flex: 0 0 auto;
+}
+
+.strip-pager {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+
+.strip-nav {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 12px;
+  border: 1.5px solid #CBD5E1;
+  background: var(--surface-soft);
+  color: #334155;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.strip-nav:hover:not(:disabled) {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1D4ED8;
+}
+
+.strip-nav:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.strip-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.progress-strip {
+  position: relative; /* offsetLeft of pills is measured against the strip itself */
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 3px 2px;
+}
+
+.progress-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.strip-pill {
+  flex: 0 0 auto;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 4px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: var(--font-phonics);
+  font-weight: 700;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+/* center the strip when it fits, scroll normally when it does not */
+.strip-pill:first-child {
+  margin-left: auto;
+}
+
+.strip-pill:last-child {
+  margin-right: auto;
+}
+
+.strip-pill.is-current {
+  border-width: 2.5px;
+  border-color: #1E293B;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+}
+
+.strip-pill.status-done {
+  background: #ECFDF5;
+  border-color: #34D399;
+  color: #065F46;
+}
+
+.strip-pill.status-retry {
+  background: #FEF3C7;
+  border-color: #FBBF24;
+  color: #92400E;
+}
+
+.strip-badge {
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+}
+
+/* ==========================================================================
+   2/3-SYLLABLE TRAIN CARS — each car is as wide as its own letters
+   ========================================================================== */
+.train-tag-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: #DCFCE7;
+  color: #166534;
+  white-space: nowrap;
+}
+
+.train-tag-badge.is-challenge {
+  background: #E0E7FF;
+  color: #3730A3;
+}
+
+.train-tag-badge.is-nonsense {
+  background: #F5F3FF;
+  color: #6D28D9;
+}
+
+/* the top bar is crowded on phones: the tag only shows on wider screens */
+@media (max-width: 639px) {
+  .top-bar .train-tag-badge {
+    display: none !important;
+  }
+}
+
+.train-cars-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  width: 100%;
+  max-width: 100%;
+  transition: gap 0.3s ease;
+  /* the letters' size for the whole train — as on .card-pair (the cars take their padding from it too) */
+  --glyph-h: calc(var(--car-h) * 0.64);
+  --glyph-w: calc((var(--word-w) - 84px) / var(--len) / 0.56);
+  --letter: calc(min(var(--glyph-h), max(1.3rem, var(--glyph-w))) * var(--fit, 1));
+}
+
+.train-cars-row.is-blended {
+  gap: 0px;
+}
+
+.train-connector {
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  transition: opacity 0.2s ease, width 0.2s ease;
+}
+
+.train-cars-row.is-blended .train-connector {
+  opacity: 0;
+  width: 0;
+  overflow: hidden;
+}
+
+.train-car {
+  flex: 0 0 auto; /* each car is as wide as its own letters, never narrower */
+  min-width: calc(var(--letter, 1.3rem) * 1.05); /* the frame follows the letter (see .phonics-tile) */
+  height: var(--car-h);
+  padding: 0 clamp(5px, calc(var(--letter, 1.3rem) * 0.14), 20px);
+  border-radius: 18px;
+  border: 2.5px solid #93C5FD;
+  background: #EFF6FF;
+  color: #1E40AF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden; /* see .phonics-tile: a large letter must not take taps outside its car */
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.08);
+  transition: transform 0.2s ease, border-radius 0.25s ease;
+}
+
+.train-car.car-1 {
+  background: #FFF7ED;
+  border-color: #FB923C;
+  color: #C2410C;
+}
+
+.train-car.car-2 {
+  background: #ECFDF5;
+  border-color: #34D399;
+  color: #065F46;
+}
+
+.train-cars-row.is-blended .train-car:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 1.5px;
+}
+
+.train-cars-row.is-blended .train-car:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-width: 1.5px;
+}
+
+.train-car.is-stressed {
+  box-shadow: inset 0 4px 0 #F59E0B, 0 4px 0 rgba(15, 23, 42, 0.08);
+}
+
+/* "고정 기차": the car that stays in the chosen sound family carries a little pin */
+.train-car.is-fixed {
+  position: relative;
+}
+
+.train-car.is-fixed::after {
+  content: '📌';
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: 0.88rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+}
+
+.train-car-glyph {
+  font-family: var(--font-phonics);
+  font-size: var(--letter, 1.3rem);
+  font-weight: 700;
+  line-height: 1;
+  padding-bottom: 0.08em; /* see .tile-glyph */
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   MEANING BAND — appears UNDER the word once it is revealed
+   [emoji]  ✅ 진짜 단어!  cat · 고양이
+           💡 parent tip (small)
+   ========================================================================== */
+.reveal-panel {
+  width: 100%;
+  max-width: 560px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  text-align: center;
+  animation: popIn 0.22s ease;
+}
+
+.reveal-visual {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+}
+
+.reveal-visual svg {
+  width: 46px;
+  height: 46px;
+}
+
+.reveal-emoji {
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+.reveal-info {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+
+.reveal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.reveal-meaning {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+/* the second line: a note for the parent */
+.reveal-sub,
+.reveal-tip {
+  flex-basis: 100%;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.reveal-tip {
+  font-weight: 600;
+  color: #4338CA;
+}
+
+.reveal-panel.is-real {
+  background: var(--real-bg);
+  border-color: var(--real-border);
+}
+
+.reveal-panel.is-monster {
+  background: var(--monster-bg);
+  border-color: var(--monster-border);
+}
+
+.reveal-panel.is-practice {
+  background: #EEF2FF;
+  border-color: #818CF8;
+}
+
+.reveal-panel.is-real .reveal-badge {
+  background: #D1FAE5;
+  color: var(--real-text);
+}
+
+.reveal-panel.is-monster .reveal-badge {
+  background: #EDE9FE;
+  color: var(--monster-text);
+}
+
+.reveal-panel.is-practice .reveal-badge {
+  background: #E0E7FF;
+  color: #4338CA;
+}
+
+/* ==========================================================================
+   SEGMENTED CONTROL — one tap switches (train order · quiz question type · card order)
+   ========================================================================== */
+.segmented-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: #F1F5F9;
+}
+
+.pill-tab {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pill-tab.is-active,
+.pill-tab[aria-pressed='true'],
+.pill-tab[aria-selected='true'] {
+  background: var(--surface);
+  color: #1D4ED8;
+  box-shadow: var(--shadow-sm);
+}
+
+.seg-short {
+  display: none;
+}
+
+/* ==========================================================================
+   SOUND QUIZ — listen, then build the word
+   The question card has the same frame as the reading card (🔊 / 🐌 at the card's top-left, the meaning
+   band under the puzzle). The score sits in the top bar; the answer tiles come in ONE row under the card.
+   ========================================================================== */
+.quiz-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.quiz-pill.is-streak {
+  background: #FFF7ED;
+  border: 1.5px solid #FDBA74;
+  color: #C2410C;
+}
+
+.quiz-pill.is-score {
+  background: #EEF2FF;
+  border: 1.5px solid #A5B4FC;
+  color: #3730A3;
+}
+
+.quiz-score-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* the quiz stage: the question card fills the height; the answers sit under it */
+.stage-quiz {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.quiz-card > .reveal-panel {
+  margin-top: 6px;
+}
+
+/* short screens: the quiz's meaning band skips the parent tip, so the answer tiles stay on screen */
+@media (max-height: 620px) {
+  .quiz-card > .reveal-panel .reveal-tip {
+    display: none;
+  }
+}
+
+/* 2/3-syllable quiz: the hidden 1-syllable card must not keep a place in the grid */
+.quiz-card.is-multi > .word-wrap {
+  display: none;
+}
+
+.quiz-multi-hint {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.quiz-multi-puzzle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%; /* the slots grow with the card (PC, tablet), as the train cars do */
+}
+
+.quiz-tile-question {
+  background: #FFFBEB !important;
+  border: 3px dashed #F59E0B !important;
+  color: #B45309 !important;
+}
+
+.quiz-tile-correct {
+  background: #DCFCE7 !important;
+  border: 3px solid #10B981 !important;
+  color: #065F46 !important;
+}
+
+/* the empty "cars" the answer syllables go into — sized from the card like the train cars: as tall as a
+   car, sharing the row's width (up to one and a half times as wide as tall), letters from the car's height.
+   Script brings the letters down (--slot-fit) when a syllable is too long for its slot. */
+.quiz-slot-car {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: calc(var(--car-h) * 1.5);
+  height: var(--car-h);
+  padding: 6px 4px;
+  border-radius: 16px;
+  border: 2.5px dashed #94A3B8;
+  background: #F8FAFC;
+  color: #64748B;
+  font-family: var(--font-phonics);
+  /* --slot-fit applies to the whole size: a long syllable on a very small screen may bring the letters
+     below the normal minimum rather than cut them off */
+  font-size: calc(max(1.05rem, var(--car-h) * 0.42) * var(--slot-fit, 1));
+  white-space: nowrap;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.quiz-slot-car.is-filled {
+  border-style: solid;
+  border-color: #3B82F6;
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.quiz-slot-car.is-correct {
+  border-color: #10B981;
+  background: #DCFCE7;
+  color: #065F46;
+}
+
+.quiz-slot-car.is-wrong {
+  animation: shakeX 0.3s ease;
+  border-color: #EF4444;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+/* under the card: the answer tiles in one row */
+.quiz-answer-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.quiz-choices {
+  display: flex;
+  flex-wrap: wrap; /* portrait phones: a 5-tile syllable bank may need two lines */
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quiz-choice-btn {
+  flex: 0 1 auto;
+  min-width: 62px;
+  min-height: clamp(52px, 9vh, 76px); /* phones 52px; a tablet or a PC screen has the room for more */
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-phonics);
+  font-size: calc(clamp(1.15rem, 2.6vh, 1.6rem) * var(--choice-fit, 1)); /* --choice-fit: see fitQuizChoices */
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.08);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.quiz-choice-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+/* the syllable tiles of a two/three-card question share their row: five of them always stay on ONE line
+   (from 360px up), each as wide as the line leaves (110px at most) */
+.quiz-choice-btn.is-bank-tile {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 110px;
+  min-height: clamp(50px, 9vh, 76px);
+  padding: 6px 4px;
+  font-size: calc(clamp(1.05rem, 2.2vh, 1.5rem) * var(--choice-fit, 1));
+  background: #FFF7ED;
+  border-color: #FDBA74;
+  color: #9A3412;
+}
+
+/* the smallest phones: five syllable tiles may take two rows there (the line is too short for five) */
+@media (max-width: 22.49em) {
+  .quiz-choice-btn.is-bank-tile {
+    flex: 0 1 auto;
+    max-width: none;
+    padding: 4px 4px;
+    font-size: calc(1rem * var(--choice-fit, 1));
+  }
+}
+
+.quiz-choice-btn.is-used {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.quiz-choice-btn.is-wrong {
+  animation: shakeX 0.3s ease;
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+  opacity: 0.55;
+}
+
+.quiz-choice-btn.is-correct {
+  background: #DCFCE7;
+  border-color: #10B981;
+  color: #065F46;
+}
+
+.quiz-next-btn {
+  width: 100%;
+}
+
+.quiz-unavailable-msg {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FEF3C7;
+  border: 1.5px solid #FBBF24;
+  color: #78350F;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   TOAST (overlay — never shifts the layout)
+   ========================================================================== */
+.honesty-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: min(92vw, 540px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1.5px solid #93C5FD;
+  color: #1E40AF;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+  pointer-events: none; /* a message must never block the buttons underneath it */
+}
+
+/* in the quiz the answer tiles are at the bottom: a message appears over the card's free lower part
+   instead, never over the tiles the child has to tap (--answer-h = the answer area's height) */
+.is-quiz .honesty-toast {
+  bottom: calc(var(--answer-h, 116px) + env(safe-area-inset-bottom));
+}
+
+/* ==========================================================================
+   SHEETS & DIALOGS — parent guide, celebration, settings
+   ========================================================================== */
+.modal-backdrop,
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.sheet-card {
+  width: min(100%, 600px);
+  max-height: 88vh;
+  max-height: min(88vh, 88dvh);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+  animation: popIn 0.18s ease;
+}
+
+.drawer-header {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawer-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px 20px;
+}
+
+/* --- parent guide ------------------------------------------------------ */
+.guide-modal {
+  width: min(100%, 760px);
+}
+
+.guide-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 10px 14px 0;
+}
+
+.guide-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.guide-tab {
+  flex: 0 0 auto;
+  min-height: var(--tap);
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.guide-tab.is-active {
+  background: #1E293B;
+  border-color: #1E293B;
+  color: #FFFFFF;
+}
+
+.guide-intro {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.guide-card {
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--surface-soft);
+  margin-bottom: 10px;
+}
+
+.guide-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+}
+
+.guide-card p {
+  margin: 0 0 6px;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.guide-tip {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #FEF9C3;
+  border: 1px solid #FDE68A;
+  color: #713F12;
+  font-weight: 600;
+}
+
+.guide-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.guide-example-chip {
+  min-width: var(--tap);
+  min-height: 52px;
+  padding: 5px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--onset-border);
+  background: var(--onset-bg);
+  color: var(--onset-text);
+  font-family: var(--font-phonics);
+  font-size: 1.18rem;
+  font-weight: 700;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease;
+}
+
+.guide-example-chip small {
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* --- celebration ------------------------------------------------------- */
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100svh - 24px); /* short landscape phones scroll inside instead of losing a button */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface);
+  border-radius: 26px;
+  padding: 22px 20px;
+  text-align: center;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+}
+
+.modal-emoji {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.modal-title {
+  margin: 10px 0 6px;
+  font-size: 1.35rem;
+}
+
+.modal-body {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+}
+
+.celebration-stats {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-actions .act-btn {
+  min-height: 48px;
+  min-width: 0;
+  font-size: 0.92rem;
+  gap: 6px;
+  white-space: normal;
+  text-align: center;
+}
+
+/* ==========================================================================
+   SETTINGS DRAWER (parent)
+   ========================================================================== */
+.drawer-backdrop {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.settings-drawer {
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 30px rgba(15, 23, 42, 0.2);
+}
+
+.drawer-content {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 18px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-warn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  color: #B91C1C;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.settings-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.96rem;
+}
+
+.settings-hint {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.preset-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.preset-btn {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+.preset-btn:hover {
+  border-color: #3B82F6;
+  background: #EFF6FF;
+}
+
+.book-group-heading {
+  margin: 10px 0 4px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #1D4ED8;
+}
+
+.unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unit-card {
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 9px 11px;
+  background: var(--surface-soft);
+}
+
+.unit-header-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.unit-rimes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.rime-check-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font-phonics);
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.rime-check-chip.is-checked {
+  background: #FFF7ED;
+  border-color: var(--coral);
+  color: #C2410C;
+}
+
+.toggle-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.segmented-small {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.seg-btn {
+  min-height: 38px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.seg-btn.is-active {
+  background: #1E293B;
+  border-color: #1E293B;
+  color: #FFFFFF;
+}
+
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.switch-row input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  accent-color: #2563EB;
+}
+
+.warning-switch {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  margin-top: 10px;
+}
+
+.switch-sub {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.audio-info-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #F1F5F9;
+  font-size: 0.82rem;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.danger-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #FCA5A5;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-weight: 700;
+}
+
+.danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "지금 보는 목록만" and the hint under it sit above the full reset */
+.settings-section .danger-btn + .danger-btn,
+.settings-section .danger-btn + .settings-hint,
+.settings-section .settings-hint + .danger-btn {
+  margin-top: 4px;
+}
+
+.danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "지금 보는 목록만" and the hint under it sit above the full reset */
+.settings-section .danger-btn + .danger-btn,
+.settings-section .danger-btn + .settings-hint,
+.settings-section .settings-hint + .danger-btn {
+  margin-top: 4px;
+}
+
+.danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "지금 보는 목록만" and the hint under it sit above the full reset */
+.settings-section .danger-btn + .danger-btn,
+.settings-section .danger-btn + .settings-hint,
+.settings-section .settings-hint + .danger-btn {
+  margin-top: 4px;
+}
+
+.danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "지금 보는 목록만" and the hint under it sit above the full reset */
+.settings-section .danger-btn + .danger-btn,
+.settings-section .danger-btn + .settings-hint,
+.settings-section .settings-hint + .danger-btn {
+  margin-top: 4px;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+/* ==========================================================================
+   SCREEN-SPECIFIC RULES
+   The card grid above is the same everywhere; only its frame changes:
+     · landscape (enough width) — the pager stands up as a TALL "next" tile at the right of the card with
+       a small "back" under it, and the quiz's "다음 문제" becomes the same tall tile
+     · short landscape phones / small portrait phones — a tighter frame (smaller tap size, strip)
+   ========================================================================== */
+
+/* --- landscape: a little less side padding, the same header row ---------------------- */
+@media (orientation: landscape) {
+  .card-box {
+    padding: 6px 8px 8px;
+  }
+
+  /* the quiz's answer row is one line here (the tall "next" tile or an inline button) */
+  .is-quiz {
+    --answer-h: 64px;
+  }
+
+  .quiz-choices {
+    flex-wrap: nowrap;
+  }
+
+  .quiz-choice-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* With the meaning on screen in landscape it stands at the RIGHT of the word (the student's idea: a
+     landscape screen has width to spare and little height) and takes only the width its own content needs
+     — a third of the card at most. On tall landscape screens (next rule) it moves above the word's
+     corner instead, so that the word does not shrink at all there. (Script reads the card's --band.) */
+  .card-box.is-revealed {
+    --band: beside;
+    grid-template-columns: minmax(0, 1fr) fit-content(min(31%, 260px));
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "header  header"
+      ".       ."
+      "hint    hint"
+      "word    meaning"
+      ".       ."
+      ".       .";
+    column-gap: 12px;
+  }
+
+  .card-box.is-revealed > .reveal-panel {
+    align-self: center;
+    justify-self: end;
+    justify-content: start;
+    overflow-wrap: anywhere;
+    margin-top: 0;
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  .card-box.is-revealed > .reveal-panel .reveal-info {
+    justify-content: flex-start;
+  }
+
+  .card-box.is-revealed > .reveal-panel .reveal-sub,
+  .card-box.is-revealed > .reveal-panel .reveal-tip {
+    text-align: left;
+  }
+}
+
+/* Tall landscape screens (PC, tablets sideways): there is height to spare, so the meaning band of a TRAIN
+   (and of a two/three-card quiz) goes into the empty room ABOVE the word, at the word's right — as wide as
+   its own content, no more — and the word keeps its whole width and so (nearly) its size, however long it
+   is. Under the word as much room is kept as the band takes above it (--band-h, written by script), so
+   the word does not move when the meaning is shown or hidden. (A ONE-CARD word — reading card or quiz
+   question — is never wider than half the card: it keeps the band BESIDE it, as the student suggested, and
+   does not change size at all.) */
+@media (orientation: landscape) and (min-height: 560px) {
+  .card-box.is-revealed:not(#s1CardBox):not(.quiz-card:not(.is-multi)) {
+    --band: above;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "header"
+      "."
+      "hint"
+      "meaning"
+      "word"
+      ".";
+  }
+
+  .card-box.is-revealed:not(#s1CardBox):not(.quiz-card:not(.is-multi)) > .reveal-panel {
+    align-self: end;
+    justify-self: end;
+    width: fit-content;
+    max-width: min(100%, 520px);
+    margin-bottom: 8px;
+  }
+
+  .card-box.is-revealed:not(#s1CardBox):not(.quiz-card:not(.is-multi)) > .word-wrap,
+  .card-box.is-revealed:not(#s1CardBox):not(.quiz-card:not(.is-multi)) > .quiz-multi-puzzle {
+    margin-bottom: var(--band-h, 0px);
+  }
+}
+
+/* --- landscape with room: the tall "next" tile --------------------------------------- */
+/*   ┌────────────────────────────────┐ ┌────┐
+     │            card                │ │ ›  │  next — all the height that is left
+     │                                │ │    │
+     └────────────────────────────────┘ └────┘
+      b  c  d  f  g  h …  (pills only)   [ ‹ ]  back — a full-size button under it               */
+@media (orientation: landscape) and (min-width: 40em) {
+  .view {
+    padding-right: calc(var(--next-w) + 8px);
+  }
+
+  .strip-pager {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--next-w);
+    flex-direction: column-reverse; /* next on top, back under it */
+    gap: 6px;
+  }
+
+  .strip-nav.strip-back {
+    flex: 0 0 auto;
+    width: 100%;
+    height: calc(var(--tap) + 8px);
+  }
+
+  .strip-nav.strip-next {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border-radius: 18px;
+    border-color: #7DD3FC;
+    background: #E0F2FE;
+    color: #0369A1;
+    font-size: 2.2rem;
+    box-shadow: 0 4px 0 rgba(15, 23, 42, 0.08);
+  }
+
+  /* the quiz: the same tile is "다음 문제" — it waits until the answer is right, so a stray tap of the
+     thumb that rests there cannot throw the question away */
+  .quiz-next-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--next-w);
+    height: auto;
+    min-width: 0;
+    border-radius: 18px;
+    background: #E0F2FE;
+    border-color: #7DD3FC;
+  }
+
+  .quiz-next-btn::before {
+    content: '▸';
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+
+  .quiz-next-btn .act-icon,
+  .quiz-next-btn .act-label {
+    display: none;
+  }
+
+  .quiz-next-btn.is-solved {
+    background: #10B981;
+    border-color: #059669;
+  }
+
+  .quiz-answer-area {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* While a one-card quiz waits for the right answer, its "next" is dimmed and takes no tap — in every
+   screen shape, so neither the thumb that rests on the tall tile nor a stray tap can throw the question
+   away (script sets .is-waiting; two/three-card questions may be skipped and never get it). */
+.quiz-next-btn.is-waiting {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* the quiz score sits where the title would be */
+.is-quiz .view-title {
+  display: none;
+}
+
+/* the quiz question type always uses its short labels: the bar must stay on one line */
+#quizFocusTabs .seg-long {
+  display: none;
+}
+
+#quizFocusTabs .seg-short {
+  display: inline;
+}
+
+/* --- phones: shorter labels keep the bar on one line */
+@media (max-width: 29.99em) {
+  .top-bar .seg-long {
+    display: none;
+  }
+
+  .top-bar .seg-short {
+    display: inline;
+  }
+
+  .quiz-pill {
+    padding: 3px 7px;
+    font-size: 0.74rem;
+  }
+}
+
+/* --- very short landscape (browser toolbars shown): about 270–320 px of height ---------------- */
+/* Smaller buttons, and the strip gives its row to the card (the tall "next" tile and "back" already move
+   between cards), so the word and its meaning always stay inside the card. */
+@media (orientation: landscape) and (max-height: 319px) {
+    :root {
+      --tool: max(36px, 2.2rem);
+    }
+
+    .app-shell {
+      padding-top: max(2px, env(safe-area-inset-top));
+      padding-bottom: max(2px, env(safe-area-inset-bottom));
+      padding-left: max(6px, env(safe-area-inset-left));
+      padding-right: max(6px, env(safe-area-inset-right));
+    }
+
+    .view {
+      row-gap: 0;
+    }
+
+    /* the strip keeps only the pager (it is the tall "next" tile here) */
+    .strip-zone {
+      display: contents;
+    }
+
+    .strip-zone > .progress-strip,
+    .strip-zone > .strip-extra {
+      display: none;
+    }
+
+    .card-box {
+      border-radius: 18px;
+    }
+
+    .reveal-panel {
+      padding: 4px 10px;
+      gap: 2px 10px;
+    }
+
+    .reveal-visual {
+      min-width: 30px;
+    }
+
+    .reveal-visual svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .reveal-emoji {
+      font-size: 1.3rem;
+    }
+
+    .reveal-meaning {
+      font-size: 0.92rem;
+    }
+
+    .card-box > .reveal-panel {
+      margin-top: 4px;
+    }
+
+    .corner-btn {
+      min-height: 36px; /* as tall as the round buttons of the same row (its hit area reaches 46 px) */
+      padding: 2px 8px;
+    }
+
+    .quiz-choice-btn,
+    .quiz-choice-btn.is-bank-tile {
+      min-height: 44px;
+      padding: 4px 12px;
+    }
+}
+
+/* the quiz does not earn stars: on narrow screens the star total gives way to the score */
+@media (max-width: 43.74em) {
+  .is-quiz .stat-pill {
+    display: none;
+  }
+}
+
+/* very narrow cards: the flags show their icons only, so the header row never collides */
+@media (max-width: 22.49em) {
+  .corner-text {
+    display: none;
+  }
+
+  .corner-btn {
+    min-width: 36px;
+    padding: 3px 8px;
+  }
+}
+
+/* --- narrow landscape (no tall "next" tile): the quiz keeps "다음" at the right end of the answer row --- */
+@media (orientation: landscape) and (max-width: 39.99em) {
+  .quiz-answer-area {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+  }
+
+  .quiz-next-btn {
+    width: auto;
+  }
+
+  .quiz-next-btn .act-label {
+    display: none;
+  }
+}
+
+/* --- short landscape phones: trim the frame so the word keeps the room ---------------- */
+@media (orientation: landscape) and (max-height: 420px) {
+  :root {
+    --tap: max(40px, 2.4rem);
+    --strip-h: calc(var(--tap) + 6px);
+  }
+
+  .app-shell {
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+
+  .top-bar {
+    min-height: 40px;
+  }
+
+  /* one line of bar: the train's tag and the position number give way (the strip shows where you are),
+     and every control uses its short label and a compact padding */
+  .top-bar .train-tag-badge,
+  .top-bar .deck-counter {
+    display: none !important;
+  }
+
+  .top-bar .seg-long {
+    display: none;
+  }
+
+  .top-bar .seg-short {
+    display: inline;
+  }
+
+  .top-bar .pill-tab {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .icon-btn,
+  .anchor-menu-btn,
+  .stat-pill {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
+  .view {
+    gap: 6px;
+  }
+
+  /* "다음" then gets four fifths of the height: the small "이전" under it is 36px high (its hit area
+     still reaches 48px) */
+  .strip-nav.strip-back {
+    position: relative;
+    height: 36px;
+  }
+
+  .strip-nav.strip-back::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0 0; /* upwards only: below the button is the edge of the screen */
+  }
+
+  /* the meaning band keeps only the picture and the gloss */
+  .reveal-badge,
+  .reveal-sub,
+  .reveal-tip {
+    display: none;
+  }
+
+  .reveal-panel {
+    padding: 6px 12px;
+  }
+
+  .reveal-visual {
+    min-width: 36px;
+  }
+
+  .reveal-visual svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .reveal-emoji {
+    font-size: 1.6rem;
+  }
+
+  .reveal-meaning {
+    font-size: 1rem;
+  }
+
+  .strip-pill {
+    min-height: 42px;
+    padding: 2px 10px;
+  }
+
+  .quiz-multi-hint {
+    display: none;
+  }
+
+  .quiz-choice-btn {
+    min-height: 48px;
+  }
+
+  /* the quiz card gets the whole height: script has moved 🔊 / 🐌 down to the left of the answer row
+     (the question type goes up into the top bar) */
+  .stage-quiz {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "card   card"
+      "tools  answer";
+    column-gap: 10px;
+  }
+
+  /* the card must fill its row (the word is sized from the card's real height); the row's other items
+     sit in the middle of their line */
+  .stage-quiz > .quiz-card {
+    grid-area: card;
+    align-self: stretch;
+  }
+
+  .stage-quiz > .tools {
+    grid-area: tools;
+    align-self: center;
+  }
+
+  /* the "비우기" button keeps its place even while it is hidden: the answer tiles must not jump
+     the moment it appears (first tap on a bank tile) */
+  .stage-quiz > .tools .tools-aux {
+    min-width: calc(var(--tool) + 6px);
+  }
+
+  .stage-quiz > .quiz-answer-area {
+    grid-area: answer;
+    align-self: center;
+  }
+
+  /* a 5-tile syllable bank must share its row with the buttons: compact tiles, "다음" without a label
+     (the letters come down too — a four-letter syllable in capitals must stay inside its tile) */
+  .quiz-choice-btn.is-bank-tile {
+    min-width: 0;
+    padding: 4px 4px;
+    font-size: calc(0.95rem * var(--choice-fit, 1));
+  }
+
+  .quiz-next-btn {
+    min-width: var(--tap);
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* the celebration dialog stays compact so every button fits a short screen */
+  .modal-card {
+    padding: 12px 16px;
+    border-radius: 20px;
+  }
+
+  .modal-emoji {
+    font-size: 1.6rem;
+  }
+
+  .modal-title {
+    margin: 4px 0;
+    font-size: 1.1rem;
+  }
+
+  .modal-body {
+    margin-bottom: 6px;
+    font-size: 0.86rem;
+  }
+
+  .celebration-stats {
+    padding: 5px 8px;
+    margin-bottom: 8px;
+    font-size: 0.86rem;
+  }
+
+  .modal-actions {
+    gap: 5px;
+  }
+
+  .modal-actions .act-btn {
+    min-height: 40px;
+    font-size: 0.86rem;
+  }
+}
+
+/* --- small portrait phones: tighter spacing ----------------------------------------- */
+@media (max-width: 43.74em) and (max-height: 520px) {
+  .app-shell {
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+
+  :root {
+    --tap: max(40px, 2.4rem);
+    --strip-h: calc(var(--tap) + 6px);
+  }
+
+  .view {
+    gap: 6px;
+  }
+
+  /* the meaning band keeps only the picture and the gloss: a tip that wraps to a second line made the
+     quiz card — and with it the page — 8px taller than the smallest screens (320×480) */
+  .reveal-badge,
+  .reveal-sub,
+  .reveal-tip {
+    display: none;
+  }
+
+  /* "다음" stays a full-width button, a little lower so everything fits the smallest phones */
+  .strip-nav,
+  .quiz-answer-area > .quiz-next-btn {
+    min-height: 46px;
+    height: 46px;
+  }
+}
+
+/* --- portrait: 다음 is a real, easy-to-hit button (not a small arrow in a corner) ---------------
+   The bottom area is two rows — the pills (when the deck has a list), then
+        [ ‹ 이전 ]  [        다음  ›        ]
+   — and the card above gives up that height. */
+@media (orientation: portrait) {
+  .strip-zone {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  /* a deck without a list (monster / fixed trains) shows no pill row at all */
+  .strip-zone > .progress-strip {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .strip-zone > .progress-strip:empty {
+    display: none;
+  }
+
+  .strip-pager {
+    flex: 1 0 100%;
+    gap: 8px;
+  }
+
+  .strip-nav {
+    width: auto;
+    height: 52px;
+    border-radius: 14px;
+    font-size: 1.5rem;
+  }
+
+  .strip-nav.strip-back {
+    flex: 0 0 5.2rem;
+    background: var(--surface);
+    border-color: #CBD5E1;
+    color: #475569;
+  }
+
+  .strip-nav.strip-next {
+    flex: 1 1 auto;
+    border-color: #7DD3FC;
+    background: #E0F2FE;
+    color: #0369A1;
+    font-size: 2rem;
+  }
+
+  .quiz-answer-area > .quiz-next-btn {
+    min-height: 52px;
+    font-size: 1rem;
+  }
+}
+
+/* the two pills may drop to a second line rather than lie on top of a neighbour (very large text) */
+.quiz-score-pills {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 2px;
+}
+
+/* --- the quiz's score in the middle of the bar --------------------------------------------------- */
+/* Portrait phones and small tablets: the score takes the middle cell of the bar's first line, and the
+   button at the left is made exactly as wide as the two icons at the right — so the middle cell really is
+   the middle of the screen, and nothing can ever lie on top of anything. */
+@media (orientation: portrait) and (max-width: 43.74em) {
+  body.is-quiz .top-bar > #appModeBtn {
+    min-width: calc(2 * var(--tap) + 6px); /* 📖 + ⚙ side by side (the star total is hidden here) */
+    justify-content: center;
+  }
+
+  body.is-quiz .top-bar > #quizScorePills {
+    grid-area: mode;
+    justify-self: center;
+  }
+}
+
+/* Bigger portrait screens (the star total is back at the right, so the sides are unequal) and wide
+   landscape screens that are not short (PC, tablets sideways): the score is lifted out of the bar's grid
+   and pinned to the exact middle of its FIRST line (a portrait bar has two lines: the middle of the first
+   one is half a tap from the top, not the middle of the bar). */
+@media (orientation: portrait) and (min-width: 43.75em) {
+  body.is-quiz .top-bar > #quizScorePills {
+    position: absolute;
+    grid-area: auto; /* (a placed grid item would take its cell for the containing block, not the bar) */
+    left: 50%;
+    top: calc(var(--tap) / 2);
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 60em) and (min-height: 421px) {
+  body.is-quiz .top-bar > #quizScorePills {
+    position: absolute;
+    grid-area: auto;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+  }
+}
+
+/* Landscape phones and small tablets (640–959px), and every short landscape screen (where the question
+   type is in the bar as well): not enough room to centre the score exactly, so it sits in the middle of
+   the room that is left — the card-count control stays at its left, the question type moves to its right. */
+@media (orientation: landscape) and (min-width: 40em) and (max-width: 59.99em),
+  (orientation: landscape) and (min-width: 40em) and (max-height: 420px) {
+  body.is-quiz .top-bar {
+    /* the two toggle groups may give way (their tabs shorten with "…") so that the score always keeps a
+       place of its own — also with very large text, where the line would otherwise be too full */
+    grid-template-columns: auto minmax(0, auto) minmax(96px, 1fr) minmax(0, auto) auto;
+    grid-template-areas:
+      "flip optleft score optright right"
+      "pop  pop     pop   pop      pop";
+  }
+
+  body.is-quiz .top-bar > .top-options {
+    display: contents; /* its two controls become cells of the bar themselves */
+  }
+
+  body.is-quiz .top-bar > .top-options > #quizLenSeg {
+    grid-area: optleft;
+  }
+
+  body.is-quiz .top-bar > .top-options > #quizFocusWrap {
+    grid-area: optright;
+    min-width: 0;
+    max-width: 100%; /* it may be narrower than its tabs would like: they shorten inside it */
+  }
+
+  body.is-quiz .top-bar > .top-options > #quizFocusWrap > #quizFocusTabs {
+    max-width: 100%;
+  }
+
+  body.is-quiz .top-bar > #quizScorePills {
+    grid-area: score;
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%; /* (never on top of a neighbour, whatever the line's width) */
+    overflow: hidden;
+  }
+}
+
+/* Narrower screens: the two words of the score give way — the icons and the numbers stay */
+@media (max-width: 59.99em) {
+  .quiz-pill {
+    position: relative;
+  }
+
+  .quiz-pill .pill-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Portrait phones that are not tall (up to 600px): a solved two/three-card quiz with a long gloss kept
+   its "진짜 단어!" badge and pushed the page a few pixels past the screen — the badge gives way there. */
+@media (max-width: 43.74em) and (max-height: 600px) {
+  .quiz-card > .reveal-panel .reveal-badge {
+    display: none;
+  }
+}
+
+/* --- the smallest phones (22.49em and less): the star total gives way to the three page icons ------- */
+@media (max-width: 22.49em) {
+  .top-bar .stat-pill {
+    display: none;
+  }
+
+  /* "첫 칸 · 둘째 · 셋째" took so much of the line that the bar grew to three lines: the three tabs show
+     their number here (their title — and so what they stand for — is unchanged) */
+  .top-bar #fixedPosSeg .pill-tab .seg-short {
+    display: none;
+  }
+
+  .top-bar #fixedPosSeg .pill-tab::after {
+    content: attr(data-pos);
+  }
+
+  .top-bar #fixedPosSeg .pill-tab {
+    min-width: 32px; /* a number is narrow: the tab still gets a tap target */
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* --- parent guide: "what to do" lines and the sources of the guide ------------------------------ */
+.guide-points {
+  margin: 0 0 8px;
+  padding-left: 1.15rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.guide-points li {
+  margin-bottom: 4px;
+}
+
+.guide-points li::marker {
+  color: var(--primary, #2563EB);
+}
+
+.guide-refs {
+  margin: 6px 0 0;
+  padding-left: 1.15rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.guide-refs li {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.guide-refs a {
+  color: var(--primary, #2563EB);
+  text-decoration: underline;
+}
+
+.guide-refs a:focus-visible {
+  outline: 3px solid #93C5FD;
+  outline-offset: 2px;
+}
+
+/* "다시 시도" in the settings when the list of sounds did not arrive: a full-size tap, centred */
+.audio-info-box [data-audio-retry] {
+  min-height: var(--tap);
+  margin: 8px 0 0;
+  padding: 8px 14px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

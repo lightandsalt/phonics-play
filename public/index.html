@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFBF2" />
+  <title>파닉스 놀이터 · Phonics Play</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2360A5FA'/%3E%3Ctext x='32' y='45' font-size='34' font-family='Arial, sans-serif' font-weight='700' text-anchor='middle' fill='white'%3Eab%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===== 1. Top bar — ONE grid, so a control can never land on the wrong line or over a neighbour =====
+           landscape   ☰ │ what is on screen (from the left, in the free space) │ 읽기 방식 │ ⭐ 📖 ⚙
+           portrait    ☰ │ ····················································· │ 읽기 방식 │ ⭐ 📖 ⚙
+                              what is on screen, from the left, on the line below
+           "What is on screen" = the page's one-tap options:
+             소리 고정 → which card is fixed · its sound · cards per word
+             섞어 읽기 → cards per word (· card order for the real-word trains)      몬스터 기차 → cards per word
+             소리 퀴즈 → cards per word (its score sits in the middle of the first line)                    ===== -->
+    <header class="top-bar">
+      <!-- The only two entries — 읽기 and 소리 퀴즈 — are switched right here: the button shows
+           where a tap takes you (🎧 = to the quiz, 📖 = back to reading). -->
+      <button id="appModeBtn" class="icon-btn app-mode-btn" type="button" aria-label="소리 퀴즈로 가기">
+        <span id="appModeBtnIcon" class="menu-glyph" aria-hidden="true">🎧</span><span id="appModeBtnText" class="app-mode-text">퀴즈</span>
+      </button>
+
+      <div class="top-options">
+        <!-- The order is the same on every reading page: how many cards a word has comes first (at the
+             left), and the page's own options follow it. -->
+        <!-- reading pages: how many cards a word has (monster trains start at two) -->
+        <div id="readLenSeg" class="segmented-pill top-seg" role="group" aria-label="한 단어의 칸 수" hidden>
+          <button class="pill-tab" type="button" data-len="1" aria-pressed="false"><span class="seg-long">한 칸</span><span class="seg-short">1칸</span></button>
+          <button class="pill-tab" type="button" data-len="2" aria-pressed="false"><span class="seg-long">두 칸</span><span class="seg-short">2칸</span></button>
+          <button class="pill-tab" type="button" data-len="3" aria-pressed="false"><span class="seg-long">세 칸</span><span class="seg-short">3칸</span></button>
+        </div>
+
+        <!-- 소리 고정: which card stays fixed. A third card only exists on three-card words, so it is
+             switched off there (script enables it). The fixed card carries a little pin on the card. -->
+        <div id="fixedPosSeg" class="segmented-pill top-seg" role="group" aria-label="고정할 칸" hidden>
+          <button class="pill-tab" type="button" data-pos="1" aria-pressed="false" title="첫 칸 고정"><span class="seg-long">첫 칸</span><span class="seg-short">첫 칸</span></button>
+          <button class="pill-tab" type="button" data-pos="2" aria-pressed="false" title="둘째 칸 고정"><span class="seg-long">둘째 칸</span><span class="seg-short">둘째</span></button>
+          <button class="pill-tab" type="button" data-pos="3" aria-pressed="false" disabled title="셋째 칸 고정"><span class="seg-long">셋째 칸</span><span class="seg-short">셋째</span></button>
+        </div>
+
+        <!-- 소리 고정: the sound that is fixed (an onset, a rime, or a rime family on the trains); opens its list -->
+        <button id="anchorMenuBtn" class="anchor-menu-btn" type="button" aria-expanded="false" aria-controls="anchorPopover" hidden>
+          <span id="anchorMenuLabel">-am</span><span class="caret" aria-hidden="true">▾</span>
+        </button>
+
+        <!-- 섞어 읽기: how its cards are dealt at every word length ("차례대로" = one sound family after
+             another / the list as it comes; "무작위" = at random). The title says it in one sentence (the
+             guide's "사용법" tab says it at length). -->
+        <div id="trainOrderSeg" class="segmented-pill top-seg" role="group" aria-label="섞어 읽기 순서" hidden>
+          <button class="pill-tab" type="button" data-order="ordered" aria-pressed="false" title="차례대로: 한 칸은 소리 가족 하나씩(-am → -ap → …), 두·세 칸은 배운 소리로 된 낱말부터 목록 순서로, 아직 안 배운 소리가 든 낱말은 그 뒤에"><span class="seg-long">차례대로</span><span class="seg-short">차례</span></button>
+          <button class="pill-tab" type="button" data-order="shuffle" aria-pressed="false" title="무작위: 카드·낱말 순서를 섞어서"><span class="seg-long">🔀 무작위</span><span class="seg-short">무작위</span></button>
+        </div>
+
+        <!-- 소리 퀴즈: how many cards the answer word has -->
+        <div id="quizLenSeg" class="segmented-pill top-seg" role="group" aria-label="정답 단어의 칸 수" hidden>
+          <button class="pill-tab" type="button" data-len="1" aria-pressed="false"><span class="seg-long">한 칸</span><span class="seg-short">1칸</span></button>
+          <button class="pill-tab" type="button" data-len="2" aria-pressed="false"><span class="seg-long">두 칸</span><span class="seg-short">2칸</span></button>
+          <button class="pill-tab" type="button" data-len="3" aria-pressed="false"><span class="seg-long">세 칸</span><span class="seg-short">3칸</span></button>
+        </div>
+
+        <span id="trainTagBadge" class="train-tag-badge top-tag" hidden>✅ 스스로 읽기</span>
+        <span id="deckProgressCounter" class="deck-counter" hidden>1 / 19</span>
+      </div>
+
+      <!-- 읽기: which kind of reading is on screen — switched right here, just left of the ⭐ 📖 ⚙ group -->
+      <div id="readModeSeg" class="segmented-pill top-seg" role="group" aria-label="읽기 방식" hidden>
+        <button class="pill-tab" type="button" data-page="fixed" aria-pressed="false" aria-label="소리 고정" title="소리 고정"><span class="seg-long">📌 소리 고정</span><span class="seg-short" aria-hidden="true">📌</span></button>
+        <button class="pill-tab" type="button" data-page="mix" aria-pressed="false" aria-label="섞어 읽기" title="섞어 읽기"><span class="seg-long">🔀 섞어 읽기</span><span class="seg-short" aria-hidden="true">🔀</span></button>
+        <button class="pill-tab" type="button" data-page="nonsense" aria-pressed="false" aria-label="몬스터 기차" title="몬스터 기차"><span class="seg-long">👾 몬스터 기차</span><span class="seg-short" aria-hidden="true">👾</span></button>
+      </div>
+
+      <!-- 소리 퀴즈: the score sits where the reading-mode control is on the reading pages -->
+      <div id="quizScorePills" class="quiz-score-pills" hidden>
+        <span class="quiz-pill is-streak">🔥 <strong id="quizStreakVal">0</strong> <span class="pill-word">연속</span></span>
+        <span class="quiz-pill is-score">🏆 <strong id="quizCorrectVal">0</strong> <span class="pill-word">정답</span></span>
+      </div>
+
+      <div class="top-bar-right">
+        <span class="stat-pill" title="카드 읽기에서 모은 별">
+          <span aria-hidden="true">⭐</span>
+          <span id="totalStarsVal">0</span>
+        </span>
+        <button id="openGuideBtn" class="icon-btn" type="button" aria-label="사용법과 파닉스 발음 가이드 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="guideModal">
+          <span aria-hidden="true">📖</span>
+        </button>
+        <button id="openSettingsBtn" class="icon-btn" type="button" aria-label="진도 및 오디오 설정 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDrawer">
+          <span aria-hidden="true">⚙️</span>
+        </button>
+      </div>
+
+      <!-- Sound list of "소리 고정": the onset / rime / rime family the fixed card comes from, and the card
+           order of one-card words — the fixed sound stays, the other sound's order changes (shuffled with
+           "무작위"). Starting a list over lives in the settings drawer ("기록 관리"). -->
+      <div id="anchorPopover" class="anchor-popover" role="group" aria-label="고정 소리 선택" hidden>
+        <div class="anchor-popover-head">
+          <span id="anchorBarTitle" class="anchor-bar-title">고정할 뒤 소리</span>
+          <div id="orderSeg" class="segmented-pill" role="group" aria-label="카드 순서">
+            <button class="pill-tab" type="button" data-order="ordered" aria-pressed="false" title="차례대로: 고정한 소리는 그대로, 다른 쪽 소리가 목록 순서로(앞소리 b, c, d … / 뒷소리 -am, -ap, -an …)">차례대로</button>
+            <button class="pill-tab" type="button" data-order="shuffle" aria-pressed="false" title="무작위: 고정한 소리는 그대로, 다른 쪽 소리의 순서를 섞어서">🔀 무작위</button>
+          </div>
+        </div>
+        <div id="anchorChipList" class="anchor-chip-list" role="listbox" aria-label="고정 음가 목록"></div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- READ VIEW: 1-syllable cards and 2/3-syllable word trains              -->
+    <!-- ===================================================================== -->
+    <section id="readModeView" class="view">
+      <!-- 1-syllable stage: the card fills the screen and the word is the hero.
+           · The card's HEADER ROW is one real flex line: 🔊 · 🐌 · 👀 at the left, 📌 / ⭐ at the right (and on
+             the quiz card the question type) — if it is too narrow it wraps, it can never overlap.
+           · The meaning: in portrait the tiles get a little lower and the band appears UNDER the word;
+             in landscape the band stands BESIDE the word (width is what a landscape screen has to spare).
+           · landscape: the pager becomes a TALL "next" tile at the right, with a small "back" under it. -->
+      <main id="s1PlayStage" class="stage stage-read" aria-label="파닉스 조합 카드">
+        <div class="word-area">
+          <div id="s1CardBox" class="card-box">
+            <div class="tools">
+              <div class="tools-main" role="group" aria-label="발음 듣기">
+                <button id="blendHearBtn" class="act-btn act-icon-btn btn-soft-coral" type="button" aria-label="합쳐서 듣기" title="합쳐서 듣기">
+                  <span class="act-icon" aria-hidden="true">🔊</span>
+                </button>
+                <button id="slowHearBtn" class="act-btn act-icon-btn btn-soft-amber" type="button" aria-label="천천히 듣기" title="천천히 듣기">
+                  <span class="act-icon" aria-hidden="true">🐌</span>
+                </button>
+              </div>
+              <div class="tools-aux">
+                <button id="revealOnlyBtn" class="act-btn act-icon-btn btn-outline act-reveal" type="button" aria-pressed="false" aria-label="뜻과 정체 보기" title="뜻 보기">
+                  <span class="act-icon" aria-hidden="true">👀</span>
+                </button>
+              </div>
+              <!-- at the right end of the same row, the same place for every word -->
+              <div class="card-corner" role="group" aria-label="이 카드 표시">
+                <button id="toggleRetryBtn" class="corner-btn corner-retry" type="button" aria-pressed="false" aria-label="다시 보기 표시">
+                  <span class="act-icon" aria-hidden="true">📌</span><span class="corner-text">다시</span>
+                </button>
+                <button id="toggleDoneBtn" class="corner-btn corner-done" type="button" aria-pressed="false" aria-label="읽었어요 표시">
+                  <span class="act-icon" aria-hidden="true">⭐</span><span class="corner-text">읽었어요</span>
+                </button>
+              </div>
+            </div>
+            <div class="word-wrap">
+              <div id="cardPair" class="card-pair" data-len="3">
+                <button id="onsetCardBtn" class="phonics-tile tile-onset" type="button" aria-label="앞 소리 카드 — 누르면 그 소리가 들려요" title="누르면 이 소리가 들려요">
+                  <span id="onsetGlyph" class="tile-glyph">b</span>
+                </button>
+                <span id="plusSign" class="plus-sign" aria-hidden="true">+</span>
+                <button id="rimeCardBtn" class="phonics-tile tile-rime" type="button" aria-label="뒤 소리 카드 — 누르면 그 소리가 들려요" title="누르면 이 소리가 들려요">
+                  <span id="rimeGlyph" class="tile-glyph">am</span>
+                </button>
+              </div>
+            </div>
+            <div id="revealPanel" class="reveal-panel" hidden aria-live="polite"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Bottom strip (1-syllable): the child's own way to move between cards — pills jump, ‹ › step
+           (portrait). In landscape the pager stands up as the tall "next" tile at the right. -->
+      <div id="s1StripZone" class="strip-zone">
+        <button id="retryFilterToggleBtn" class="mini-toggle-btn strip-extra" type="button" aria-pressed="false" hidden>📌 모아보기</button>
+        <div id="progressStrip" class="progress-strip" aria-label="현재 덱 카드 목록"></div>
+        <div class="strip-pager">
+          <button id="prevCardBtn" class="strip-nav strip-back" type="button" aria-label="이전 카드" title="이전 카드">
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button id="nextCardBtn" class="strip-nav strip-next" type="button" aria-label="다음 카드" title="다음 카드">
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2/3-syllable train stage (same frame as the 1-syllable stage) -->
+      <main id="trainPlayStage" class="stage stage-train" aria-label="음절 기차 카드" hidden>
+        <div class="word-area">
+          <div id="trainCardBox" class="card-box">
+            <div class="tools">
+              <div class="tools-main" role="group" aria-label="발음 듣기">
+                <button id="trainBlendBtn" class="act-btn act-icon-btn btn-soft-coral" type="button" aria-label="합쳐서 듣기" title="합쳐서 듣기">
+                  <span class="act-icon" aria-hidden="true">🔊</span>
+                </button>
+                <button id="trainSlowBtn" class="act-btn act-icon-btn btn-soft-amber" type="button" aria-label="천천히 듣기" title="천천히 듣기">
+                  <span class="act-icon" aria-hidden="true">🐌</span>
+                </button>
+              </div>
+              <div class="tools-aux">
+                <button id="trainRevealBtn" class="act-btn act-icon-btn btn-outline act-reveal" type="button" aria-pressed="false" aria-label="뜻과 강세 보기" title="뜻/강세 보기">
+                  <span class="act-icon" aria-hidden="true">👀</span>
+                </button>
+              </div>
+              <div class="card-corner" role="group" aria-label="이 단어 표시">
+                <button id="trainRetryBtn" class="corner-btn corner-retry" type="button" aria-pressed="false" aria-label="다시 보기 표시">
+                  <span class="act-icon" aria-hidden="true">📌</span><span class="corner-text">다시</span>
+                </button>
+                <button id="trainDoneBtn" class="corner-btn corner-done" type="button" aria-pressed="false" aria-label="읽었어요 표시">
+                  <span class="act-icon" aria-hidden="true">⭐</span><span class="corner-text">읽었어요</span>
+                </button>
+              </div>
+            </div>
+            <div class="word-wrap">
+              <div id="trainCarsRow" class="train-cars-row" data-len="5"></div>
+            </div>
+            <div id="trainRevealPanel" class="reveal-panel" hidden aria-live="polite"></div>
+          </div>
+        </div>
+      </main>
+
+      <div id="trainStripZone" class="strip-zone" hidden>
+        <button id="trainRetryToggleBtn" class="mini-toggle-btn strip-extra" type="button" aria-pressed="false" hidden>📌 모아보기</button>
+        <div id="trainProgressStrip" class="progress-strip" aria-label="기차 단어 목록"></div>
+        <div class="strip-pager">
+          <button id="trainPrevBtn" class="strip-nav strip-back" type="button" aria-label="이전 기차" title="이전 기차">
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button id="trainNextBtn" class="strip-nav strip-next" type="button" aria-label="다음 기차" title="다음 기차">
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- QUIZ VIEW: listen and build the word (1-syllable & 2/3-syllable)       -->
+    <!-- ===================================================================== -->
+    <section id="quizModeView" class="view view-quiz" hidden aria-label="소리 퀴즈">
+      <!-- The question card has the same frame as the reading card: the header row holds 🔊 · 🐌 at the left
+           and the question type at the right; the meaning appears like on a reading card once the answer is
+           right. Under the card: the answer tiles in ONE row. In landscape "다음 문제" is the tall tile at
+           the right. (On short landscape screens the card has no header row: script moves the buttons down
+           to the answer row and the question type up into the top bar — see placeQuizChrome.) -->
+      <main class="stage stage-quiz">
+        <div id="quizPuzzleArea" class="card-box quiz-card">
+          <div class="tools">
+            <div class="tools-main" role="group" aria-label="문제 소리 듣기">
+              <button id="quizListenBtn" class="act-btn act-icon-btn btn-soft-coral" type="button" aria-label="문제 소리 듣기" title="문제 소리 듣기">
+                <span class="act-icon" aria-hidden="true">🔊</span>
+              </button>
+              <button id="quizSlowBtn" class="act-btn act-icon-btn btn-soft-amber" type="button" aria-label="천천히 듣기" title="천천히 듣기">
+                <span class="act-icon" aria-hidden="true">🐌</span>
+              </button>
+            </div>
+            <div class="tools-aux">
+              <button id="quizClearSlotsBtn" class="act-btn act-icon-btn btn-outline" type="button" aria-label="끼운 칸 모두 비우기" title="비우기" hidden>
+                <span class="act-icon" aria-hidden="true">↩️</span>
+              </button>
+            </div>
+            <!-- 빠진 소리 찾기: 문제 유형 ("번갈아" = where the gap is, front or back, at random) -->
+            <div id="quizFocusWrap" class="quiz-focus-wrap top-seg" hidden>
+              <div id="quizFocusTabs" class="segmented-pill" role="tablist" aria-label="퀴즈 문제 유형">
+                <button class="pill-tab quiz-focus-tab is-active" type="button" role="tab" aria-selected="true" data-quizfocus="onset"><span class="seg-long">앞 소리 찾기</span><span class="seg-short">앞 소리</span></button>
+                <button class="pill-tab quiz-focus-tab" type="button" role="tab" aria-selected="false" data-quizfocus="rime"><span class="seg-long">뒷소리 찾기</span><span class="seg-short">뒷소리</span></button>
+                <button class="pill-tab quiz-focus-tab" type="button" role="tab" aria-selected="false" data-quizfocus="mixed"><span class="seg-long">앞뒤 번갈아</span><span class="seg-short">번갈아</span></button>
+              </div>
+            </div>
+          </div>
+          <p id="quizMultiHintBar" class="quiz-multi-hint" hidden>
+            🎧 들려주는 단어를 듣고 알맞은 기차 칸을 순서대로 눌러 보세요!
+          </p>
+          <div class="word-wrap">
+            <div id="quizS1Puzzle" class="card-pair quiz-puzzle-pair" data-len="3">
+              <div id="quizOnsetBox" class="phonics-tile tile-onset">
+                <span id="quizOnsetGlyph" class="tile-glyph">?</span>
+              </div>
+              <span class="plus-sign" aria-hidden="true">+</span>
+              <div id="quizRimeBox" class="phonics-tile tile-rime">
+                <span id="quizRimeGlyph" class="tile-glyph">am</span>
+              </div>
+            </div>
+          </div>
+          <div id="quizMultiPuzzle" class="quiz-multi-puzzle" hidden>
+            <div id="quizMultiSlotsRow" class="train-cars-row quiz-slots-row"></div>
+          </div>
+          <div id="quizUnavailableMsg" class="quiz-unavailable-msg" hidden></div>
+          <div id="quizRevealPanel" class="reveal-panel" hidden aria-live="polite"></div>
+        </div>
+
+        <div class="quiz-answer-area">
+          <div id="quizChoicesGrid" class="quiz-choices" aria-label="정답 선택지"></div>
+          <button id="quizNextBtn" class="act-btn eval-done act-main quiz-next-btn" type="button">
+            <span class="act-icon" aria-hidden="true">➡️</span><span class="act-label" id="quizNextLabel"> 다음 문제</span>
+          </button>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <p id="honestyToast" class="honesty-toast" hidden role="status"></p>
+
+  <!-- Parent phonics guide -->
+  <div id="guideBackdrop" class="modal-backdrop" hidden>
+    <div id="guideModal" class="sheet-card guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideHeading">
+      <div class="drawer-header">
+        <h2 id="guideHeading">📖 사용법 · 발음 가이드</h2>
+        <button id="closeGuideBtn" class="icon-btn" type="button" aria-label="가이드 닫기">✕</button>
+      </div>
+      <div id="guideTabBar" class="guide-tabs" role="tablist" aria-label="파닉스 단계별 가이드"></div>
+      <div id="guideBody" class="sheet-body guide-body"></div>
+    </div>
+  </div>
+
+  <!-- Mastery celebration modal -->
+  <div id="celebrationBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
+      <div class="modal-emoji" aria-hidden="true">🎉</div>
+      <h2 id="celebrationTitle" class="modal-title">완주 축하해요!</h2>
+      <p id="celebrationBody" class="modal-body"></p>
+      <div id="celebrationStats" class="celebration-stats"></div>
+      <div class="modal-actions">
+        <button id="celebrationTransferBtn" class="act-btn btn-primary-coral" type="button">
+          🔀 섞어 읽기 전이 확인 (5문제)
+        </button>
+        <button id="celebrationNextBtn" class="act-btn btn-soft-sky" type="button">
+          다음 음가 도전하기 →
+        </button>
+        <button id="celebrationReplayBtn" class="act-btn btn-outline" type="button">
+          이 덱 한 번 더 연습
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings slide-over drawer (parent) -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden>
+    <aside id="settingsDrawer" class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+      <div class="drawer-header">
+        <h2 id="settingsHeading">⚙️ 진도 및 환경 설정</h2>
+        <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="설정 닫기">✕</button>
+      </div>
+
+      <div class="drawer-content">
+        <div id="storageWarnBox" class="settings-warn" hidden>
+          이 브라우저에서는 기록 저장이 막혀 있어 설정과 진도가 새로고침하면 사라져요. 주소창에 직접 입력해 열거나, 홈 화면에 추가한 다음 써 주세요.
+        </div>
+
+        <!-- how to use the app: the guide's first tab (what each kind of reading is for, "차례대로", every button) -->
+        <section class="settings-section">
+          <h3>📖 사용법</h3>
+          <div class="preset-buttons">
+            <button id="openUsageBtn" class="preset-btn" type="button">
+              📖 버튼별 기능 · 읽기 방식 · 차례대로/무작위 안내 보기
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>📚 학습 단계 빠른 선택</h3>
+          <div class="preset-buttons">
+            <button class="preset-btn" type="button" data-preset="u1-4-ip">
+              🌱 입문 추천 · 단모음 a, e, i (-am ~ -ip)
+            </button>
+            <button class="preset-btn" type="button" data-preset="b2-all">
+              📘 1단계 전체 · 단모음 (a, e, i, o, u)
+            </button>
+            <button class="preset-btn" type="button" data-preset="b2-3">
+              📗 1~2단계 · 단모음 + 매직e 장모음
+            </button>
+            <button class="preset-btn" type="button" data-preset="b2-4">
+              📙 1~3단계 · 묶음 자음·두 글자 소리 포함
+            </button>
+            <button class="preset-btn" type="button" data-preset="all">
+              📕 전체 단계 마스터 (1~4단계 모두)
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>🧩 앞소리 &amp; 단원 선택</h3>
+          <label class="switch-row" style="margin-bottom: 10px;">
+            <div>
+              <strong>3단계 묶음 자음·두 글자 소리 (23개)</strong>
+              <p class="switch-sub">bl, cl, fl, br, cr, dr, sm, st, sh, ch, th, wh, qu</p>
+            </div>
+            <input id="book4OnsetsToggle" type="checkbox" />
+          </label>
+          <p class="settings-hint">최소 1개 이상의 뒤 소리가 선택되어야 합니다.</p>
+          <div id="unitCheckboxesContainer" class="unit-list"></div>
+        </section>
+
+        <section class="settings-section">
+          <h3>🔤 표시 및 단어 필터</h3>
+          <div class="toggle-row">
+            <span>글자 표기 (대/소문자)</span>
+            <div class="segmented-small">
+              <button id="caseLowerBtn" type="button" class="seg-btn is-active">소문자 (b+am)</button>
+              <button id="caseUpperBtn" type="button" class="seg-btn">대문자 (B+AM)</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <span>단어 종류 필터</span>
+            <div class="segmented-small">
+              <button type="button" class="seg-btn filter-btn is-active" data-filter="all">모두</button>
+              <button type="button" class="seg-btn filter-btn" data-filter="real">진짜만</button>
+              <button type="button" class="seg-btn filter-btn" data-filter="nonsense">몬스터만</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <span>덱 범위 (발음 연습 단어 포함)</span>
+            <div class="segmented-small">
+              <button id="deckFullBtn" type="button" class="seg-btn is-active">꽉 찬 연습 (기본)</button>
+              <button id="deckStrictBtn" type="button" class="seg-btn">엄격 (핵심어+몬스터)</button>
+            </div>
+            <p class="settings-hint">꽉 찬 연습은 vig·min·vid 같은 규칙 발음 단어도 '🎈 소리 연습 단어'로 포함합니다.</p>
+          </div>
+
+          <label class="switch-row" style="margin-bottom: 8px;">
+            <div>
+              <span>카드 뜻 보기에 부모용 한 줄 발음 팁 표시</span>
+              <p class="switch-sub">예: 입 모양, 매직e, 긴/짧은 모음 구분 코칭</p>
+            </div>
+            <input id="parentTipToggle" type="checkbox" checked />
+          </label>
+
+          <label class="switch-row">
+            <span>버튼 효과음 (SFX)</span>
+            <input id="sfxToggle" type="checkbox" checked />
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <h3>🎙️ 원어민 오디오 엔진 상태</h3>
+          <div id="drawerAudioInfo" class="audio-info-box"></div>
+          <label class="switch-row warning-switch">
+            <div>
+              <strong>부모용 브라우저 임시 미리듣기</strong>
+              <p class="switch-sub">
+                단어 소리가 없는 경우에만 기기 음성으로 참고 소리를 들려 줍니다. (소리 퀴즈는 준비된 단어 소리만 사용)
+              </p>
+            </div>
+            <input id="parentPreviewToggle" type="checkbox" />
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <h3>🗑️ 기록 관리</h3>
+          <button id="resetCurrentDeckBtn" class="danger-btn" type="button">
+            🔄 지금 보는 목록만 처음부터 (📌·⭐ 표시 지우기)
+          </button>
+          <p class="settings-hint">한 칸 소리 고정과 섞어 읽기의 진짜 낱말 기차에서 쓸 수 있어요.</p>
+          <button id="resetProgressBtn" class="danger-btn" type="button">
+            별 개수 · 퀴즈 점수 · 정복 배지 · 카드 표시 초기화
+          </button>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
